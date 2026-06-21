@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Phishing URL Detector</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 680px;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    .header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #f1f5f9;
+      margin-bottom: 8px;
+    }
+
+    .header p {
+      color: #94a3b8;
+      font-size: 0.95rem;
+    }
+
+    .shield {
+      font-size: 3rem;
+      margin-bottom: 16px;
+    }
+
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 32px;
+      margin-bottom: 24px;
+    }
+
+    .input-group {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      padding: 14px 18px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      color: #f1f5f9;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input[type="text"]:focus {
+      border-color: #3b82f6;
+    }
+
+    input[type="text"]::placeholder {
+      color: #475569;
+    }
+
+    button {
+      padding: 14px 24px;
+      background: #3b82f6;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+      white-space: nowrap;
+    }
+
+    button:hover { background: #2563eb; }
+    button:disabled { background: #1e40af; cursor: not-allowed; }
+
+    .result {
+      display: none;
+      border-radius: 12px;
+      padding: 24px;
+      margin-top: 20px;
+      border: 1px solid;
+    }
+
+    .result.phishing {
+      background: #1c0a0a;
+      border-color: #ef4444;
+    }
+
+    .result.legitimate {
+      background: #0a1c0f;
+      border-color: #22c55e;
+    }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .result-icon { font-size: 2rem; }
+
+    .result-title {
+      font-size: 1.3rem;
+      font-weight: 700;
+    }
+
+    .phishing .result-title { color: #ef4444; }
+    .legitimate .result-title { color: #22c55e; }
+
+    .result-url {
+      font-size: 0.8rem;
+      color: #64748b;
+      word-break: break-all;
+      margin-bottom: 16px;
+    }
+
+    .confidence-bar {
+      background: #0f172a;
+      border-radius: 999px;
+      height: 8px;
+      margin: 8px 0 4px;
+      overflow: hidden;
+    }
+
+    .confidence-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.6s ease;
+    }
+
+    .phishing .confidence-fill { background: #ef4444; }
+    .legitimate .confidence-fill { background: #22c55e; }
+
+    .confidence-label {
+      font-size: 0.85rem;
+      color: #94a3b8;
+    }
+
+    .prob-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .prob-box {
+      background: #0f172a;
+      border-radius: 8px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .prob-box .label {
+      font-size: 0.75rem;
+      color: #64748b;
+      margin-bottom: 4px;
+    }
+
+    .prob-box .value {
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+
+    .prob-box.danger .value { color: #ef4444; }
+    .prob-box.safe .value { color: #22c55e; }
+
+    .loading {
+      display: none;
+      text-align: center;
+      padding: 20px;
+      color: #64748b;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 20px; height: 20px;
+      border: 2px solid #334155;
+      border-top-color: #3b82f6;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error {
+      display: none;
+      background: #1c0a0a;
+      border: 1px solid #7f1d1d;
+      border-radius: 10px;
+      padding: 14px 18px;
+      color: #fca5a5;
+      margin-top: 16px;
+      font-size: 0.9rem;
+    }
+
+    .footer {
+      text-align: center;
+      color: #334155;
+      font-size: 0.8rem;
+      margin-top: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="shield">🛡️</div>
+      <h1>Phishing URL Detector</h1>
+      <p>Powered by XGBoost · 97% accuracy · HIBMAT University Institute of Buea</p>
+    </div>
+
+    <div class="card">
+      <div class="input-group">
+        <input type="text" id="urlInput"
+               placeholder="Paste a URL to check e.g. https://example.com"
+               onkeypress="if(event.key==='Enter') checkURL()"/>
+        <button onclick="checkURL()" id="checkBtn">Check URL</button>
+      </div>
+
+      <div class="loading" id="loading">
+        <span class="spinner"></span> Analysing URL...
+      </div>
+
+      <div class="error" id="errorBox"></div>
+
+      <div class="result" id="result">
+        <div class="result-header">
+          <span class="result-icon" id="resultIcon"></span>
+          <span class="result-title" id="resultTitle"></span>
+        </div>
+        <div class="result-url" id="resultUrl"></div>
+        <div class="confidence-label">Confidence</div>
+        <div class="confidence-bar">
+          <div class="confidence-fill" id="confidenceFill" style="width:0%"></div>
+        </div>
+        <div class="confidence-label" id="confidenceText"></div>
+        <div class="prob-grid">
+          <div class="prob-box danger">
+            <div class="label">Phishing probability</div>
+            <div class="value" id="phishProb">—</div>
+          </div>
+          <div class="prob-box safe">
+            <div class="label">Legitimate probability</div>
+            <div class="value" id="legitProb">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      Final Year Project · Computer Science · HIBMAT University Institute of Buea
+    </div>
+  </div>
+
+  <script>
+    async function checkURL() {
+      const url = document.getElementById('urlInput').value.trim();
+      if (!url) return;
+
+      const btn = document.getElementById('checkBtn');
+      const loading = document.getElementById('loading');
+      const result = document.getElementById('result');
+      const errorBox = document.getElementById('errorBox');
+
+      btn.disabled = true;
+      loading.style.display = 'block';
+      result.style.display = 'none';
+      errorBox.style.display = 'none';
+
+      try {
+        const formData = new FormData();
+        formData.append('url', url);
+
+        const response = await fetch('/predict', {
+          method: 'POST',
+          body: formData
+        });
+
+        const data = await response.json();
+
+        if (data.error) {
+          errorBox.textContent = 'Error: ' + data.error;
+          errorBox.style.display = 'block';
+        } else {
+          const isPhishing = data.prediction === 'phishing';
+
+          result.className = 'result ' + data.prediction;
+          document.getElementById('resultIcon').textContent = isPhishing ? '⚠️' : '✅';
+          document.getElementById('resultTitle').textContent =
+            isPhishing ? 'Phishing Detected!' : 'URL Appears Safe';
+          document.getElementById('resultUrl').textContent = data.url;
+          document.getElementById('confidenceFill').style.width = data.confidence + '%';
+          document.getElementById('confidenceText').textContent = data.confidence + '% confident';
+          document.getElementById('phishProb').textContent = data.phishing_prob + '%';
+          document.getElementById('legitProb').textContent = data.legitimate_prob + '%';
+
+          result.style.display = 'block';
+        }
+      } catch (e) {
+        errorBox.textContent = 'Could not connect to server. Is Flask running?';
+        errorBox.style.display = 'block';
+      }
+
+      loading.style.display = 'none';
+      btn.disabled = false;
+    }
+  </script>
+</body>
+</html>
